@@ -1,0 +1,35 @@
+{
+  "name": "dsh-session-delete",
+  "version": "0.2.0",
+  "private": false,
+  "type": "module",
+  "description": "Adds a real 删除会话 action to the DSH sidebar session menu: moves the session files to a trash backup, drops the ids from the workspace registry, then reloads the sidebar.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ni-teacher/dsh-session-delete"
+  },
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ]
+    }
+  }
+}
