@@ -53,7 +53,7 @@ Delete DSH sessions for real: the stock sidebar can archive a Session but never 
 ## 安装
 
 ```powershell
-dsh plugin --profile desktop add https://github.com/Ni-teacher/dsh-session-delete/releases/latest/download/dsh-session-delete-0.3.0.tgz
+dsh plugin --profile desktop add https://github.com/Ni-teacher/dsh-session-delete/releases/latest/download/dsh-session-delete-0.3.1.tgz
 ```
 
 装完**完全退出 DSH 再打开**（含托盘），菜单项才会出现。
@@ -66,7 +66,9 @@ dsh plugin --profile desktop add https://github.com/Ni-teacher/dsh-session-delet
 - 只触碰：`sessions/`、`storages/session_projcache/`、`storages/workspace.json`、
   以及自己创建的 `session-trash/`
 - 不联网、不执行子进程、不读工作区里的项目文件
-- 路由仅接受**同源请求**（`sec-fetch-site: cross-site` 直接 403），sessionId 与 trashId 走格式白名单，trashId 还做了一次目录穿越检查
+- **接入宿主准入校验**：每条路由注册时声明 `auth: 'required'`，处理前再向 `ctx.get('connection').admit(facts)` 要一个裁决——请求必须同时通过宿主自己的 Host/Origin 信任围栏和凭据校验（返回 `{peer}` 才放行；`401/403/503` 原样回给调用方；`admit` 抛错回 503，未知裁决回 403）。宿主没有 connection 服务时才退回本地同源校验
+- 本地同源校验仍然保留：`sec-fetch-site: cross-site` 直接 403，`Origin` 的 host 必须等于 `Host`
+- sessionId 与 trashId 走格式白名单，trashId 还做了一次目录穿越检查
 - 注册表写回为「临时文件 + rename」，不会写出半个 JSON
 - 版本守卫：`workspace.json` 的 `unit.version` 不是 2 时**不动注册表**，只搬目录
 
@@ -80,7 +82,7 @@ dsh plugin --profile desktop add https://github.com/Ni-teacher/dsh-session-delet
 ## 开发
 
 ```powershell
-# 33 项断言：注册表桩 + 假 $DSH_HOME，跑 delete/restore/batch/purge/export/降级
+# 43 项断言：注册表桩 + 宿主准入桩 + 假 $DSH_HOME，跑 delete/restore/batch/purge/export/降级/拒入
 node test/route-selftest.mjs
 ```
 
@@ -90,7 +92,7 @@ node test/route-selftest.mjs
 lib/index.js   — Cordis 插件：8 条路由，注册表优先、文件级降级
 lib/client.js  — 客户端：两个菜单项 + shell.overlay（确认框 / 批量面板 / 撤销提示条）
 cordis.patch.yml — bundle patch：insert 一行 session-delete
-test/route-selftest.mjs — 无依赖自测（33 断言）
+test/route-selftest.mjs — 无依赖自测（43 断言）
 assets/        — 市场卡片图标（180×180 位图）与生成脚本
 ```
 
