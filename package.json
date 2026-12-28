@@ -1,9 +1,9 @@
 {
   "name": "dsh-session-delete",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": false,
   "type": "module",
-  "description": "Real delete for DSH sessions: the sidebar only archives. Detaches the session through the workspace registry, moves its files into a recoverable trash backup, and adds batch cleanup, undo, usage stats and export.",
+  "description": "Real delete for DSH sessions: the sidebar only archives. Detaches the session through the workspace registry, moves its files into a recoverable trash backup, gates every route with DSH host admission, and adds batch cleanup, undo, usage stats and export.",
   "license": "MIT",
   "repository": {
     "type": "git",
