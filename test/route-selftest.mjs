@@ -83,12 +83,14 @@ function makeRegistry () {
   return registry
 }
 
-function makeContext (registry) {
+function makeContext (registry, connection) {
   let handler = null
+  let routeOptions = null
   const ctx = {
     webServer: {
       register (options) {
         handler = options.handler
+        routeOptions = options
         return () => {}
       },
     },
@@ -101,9 +103,14 @@ function makeContext (registry) {
         if (registry === null) throw new Error('no registry')
         return registry
       }
+      if (name === 'connection') {
+        if (connection === undefined) throw new Error('no connection service')
+        return connection
+      }
       return undefined
     },
     handler: () => handler,
+    routeOptions: () => routeOptions,
   }
   return ctx
 }
@@ -180,6 +187,40 @@ async function main () {
     check('cross-site rejected', crossSite.status === 403, crossSite.status)
     const badId = await call(ctx, 'GET', '/dsh-session-delete/inspect?sessionId=../../etc/passwd')
     check('invalid sessionId rejected', badId.status === 400, badId.status)
+  }
+
+  console.log('host admission')
+  {
+    let seenFacts = null
+    const allowCtx = makeContext(registry, {
+      admit: async (facts) => {
+        seenFacts = facts
+        return { peer: { id: 'peer-test' } }
+      },
+    })
+    plugin.apply(allowCtx)
+    const allowed = await call(allowCtx, 'GET', `/dsh-session-delete/inspect?sessionId=${ID1}`)
+    check('admitted peer reaches the route', allowed.status === 200 && allowed.json.ok === true, allowed.status)
+    check('facts carry method + url', Boolean(seenFacts && seenFacts.method === 'GET' && String(seenFacts.url).startsWith('http://127.0.0.1:65452/dsh-session-delete/inspect')), seenFacts && seenFacts.url)
+    check('route registers auth: required', allowCtx.routeOptions().auth === 'required', allowCtx.routeOptions().auth)
+
+    for (const code of [401, 403, 503]) {
+      const rejectCtx = makeContext(registry, { admit: async () => ({ rejection: code }) })
+      plugin.apply(rejectCtx)
+      const denied = await call(rejectCtx, 'POST', '/dsh-session-delete/delete', { sessionId: ID1 })
+      check(`rejection ${code} is enforced`, denied.status === code && denied.json.ok === false, denied.status)
+    }
+    check('rejected call had no side effect', fs.existsSync(path.join(HOME, 'sessions', 'ws-a', ID1)))
+
+    const brokenCtx = makeContext(registry, { admit: async () => { throw new Error('boom') } })
+    plugin.apply(brokenCtx)
+    const broken = await call(brokenCtx, 'GET', '/dsh-session-delete/stats')
+    check('admit throwing fails closed with 503', broken.status === 503, broken.status)
+
+    const oddCtx = makeContext(registry, { admit: async () => ({}) })
+    plugin.apply(oddCtx)
+    const odd = await call(oddCtx, 'GET', '/dsh-session-delete/stats')
+    check('unknown verdict fails closed', odd.status === 403, odd.status)
   }
 
   console.log('delete (registry path)')
